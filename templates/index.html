@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Parking</title>
+    <!-- Dùng thư viện Bootstrap và FontAwesome để làm giao diện đẹp -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 25px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+        .btn-upload {
+            background: linear-gradient(45deg, #00b4db, #0083b0);
+            border: none;
+            padding: 10px 25px;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+        .btn-upload:hover {
+            transform: scale(1.05);
+            color: white;
+        }
+        table { color: white !important; }
+        thead { background: rgba(0, 0, 0, 0.3); }
+        #preview {
+            max-width: 100%;
+            border-radius: 10px;
+            display: none;
+            margin-top: 15px;
+            border: 2px dashed rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-5">
+    <h2 class="text-center mb-5 fw-bold"><i class="fa-solid fa-square-parking text-info"></i> AI Smart Parking System</h2>
+
+    <div class="row">
+        <!-- Cột Trái: Chụp ảnh/Upload -->
+        <div class="col-md-5">
+            <div class="glass-panel">
+                <h4><i class="fa-solid fa-camera"></i> Camera Cổng Bảo Vệ</h4>
+                <p class="text-muted small">Tải ảnh xe lên để AI tự động nhận diện biển số và tính tiền.</p>
+
+                <input type="file" id="imageInput" class="form-control bg-dark text-white border-secondary mb-3" accept="image/*">
+                <button class="btn btn-primary btn-upload w-100" onclick="uploadImage()">
+                    <i class="fa-solid fa-microchip"></i> AI Quét Nhận Diện
+                </button>
+
+                <img id="preview" src="" alt="Preview">
+
+                <!-- Khu vực hiển thị kết quả -->
+                <div id="resultBox" class="mt-4 p-3 rounded" style="display: none; background: rgba(0,0,0,0.5);">
+                    <h5 id="resAction" class="fw-bold"></h5>
+                    <p class="mb-1">Loại xe: <strong id="resType" class="text-warning"></strong></p>
+                    <p class="mb-1">Biển số: <strong id="resPlate" class="text-success fs-4"></strong></p>
+                    <p class="mb-1">Phí gửi xe: <strong id="resFee" class="text-danger fs-5"></strong></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột Phải: Danh sách xe trong bãi -->
+        <div class="col-md-7">
+            <div class="glass-panel">
+                <h4><i class="fa-solid fa-list"></i> Xe Đang Trong Bãi</h4>
+                <div class="table-responsive mt-3">
+                    <table class="table table-hover table-borderless align-middle">
+                        <thead>
+                            <tr>
+                                <th>Biển số</th>
+                                <th>Giờ vào</th>
+                                <th>Trạng thái</th>
+                                <th>Ảnh Camera</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sessionTable">
+                            <!-- Dữ liệu sẽ được load bằng Javascript vào đây -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    // Hàm gọi API lấy danh sách xe
+    async function loadSessions() {
+        try {
+            const response = await fetch(`${API_URL}/sessions`);
+            const data = await response.json();
+            const tbody = document.getElementById("sessionTable");
+            tbody.innerHTML = "";
+
+            data.forEach(item => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="fw-bold text-info">${item.license_plate}</td>
+                    <td>${new Date(item.entry_time).toLocaleString('vi-VN')}</td>
+                    <td>
+                        <span class="badge ${item.status === 'IN' ? 'bg-success' : 'bg-secondary'}">${item.status}</span>
+                    </td>
+                    <td>
+                        ${item.image_filename ? `<a href="${API_URL}/uploads/${item.image_filename}" target="_blank" class="text-light"><i class="fa-solid fa-image"></i> Xem ảnh</a>` : '-'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (error) {
+            console.error("Lỗi khi tải danh sách:", error);
+        }
+    }
+
+    // Hàm Upload ảnh và gọi AI
+    async function uploadImage() {
+        const fileInput = document.getElementById('imageInput');
+        if (fileInput.files.length === 0) {
+            alert("Vui lòng chọn 1 bức ảnh xe!");
+            return;
+        }
+
+        const file = fileInput.files[0];
+
+        // Hiển thị ảnh xem trước
+        const preview = document.getElementById('preview');
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = 'block';
+
+        // Gọi API
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const response = await fetch(`${API_URL}/upload`, {
+                method: "POST",
+                body: formData
+            });
+            const result = await response.json();
+
+            if (result.status === "error") {
+                alert("Lỗi AI: " + result.message);
+                return;
+            }
+
+            // Hiển thị kết quả
+            const resBox = document.getElementById('resultBox');
+            resBox.style.display = 'block';
+
+            document.getElementById('resType').innerText = result.vehicle_type === 'CAR' ? "Ô tô" : "Xe máy";
+            document.getElementById('resPlate').innerText = result.license_plate;
+
+            if (result.action === "IN") {
+                document.getElementById('resAction').innerHTML = "<i class='fa-solid fa-arrow-right-to-bracket'></i> XE VÀO BÃI";
+                document.getElementById('resAction').className = "fw-bold text-success";
+                document.getElementById('resFee').innerText = "Đang gửi...";
+            } else {
+                document.getElementById('resAction').innerHTML = "<i class='fa-solid fa-arrow-right-from-bracket'></i> XE RA KHỎI BÃI";
+                document.getElementById('resAction').className = "fw-bold text-warning";
+                document.getElementById('resFee').innerText = result.fee.toLocaleString('vi-VN') + " VNĐ";
+            }
+
+            // Cập nhật lại danh sách bảng
+            loadSessions();
+
+        } catch (error) {
+            alert("Lỗi kết nối đến Server FastAPI!");
+            console.error(error);
+        }
+    }
+
+    // Chạy hàm load bảng ngay khi mở trang web
+    window.onload = loadSessions;
+</script>
+
+</body>
+</html>

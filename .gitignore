@@ -1,0 +1,35 @@
+# 1. Môi trường Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# 2. Dữ liệu nặng & File Media (TUYỆT ĐỐI KHÔNG PUSH LÊN GIT)
+*.mp4
+*.avi
+*.jpeg
+*.jpg
+data/correct_crops/
+data/debug_crops/
+data/test/
+uploads/
+
+# 3. Model Weights (Chỉ giữ lại 2 file trọng số xịn nhất, bỏ qua các file sinh ra lúc train)
+*.pt
+*.pth
+!src/ai_engine/best.pt
+!src/ai_engine/best_crnn.pth
+runs/
+
+# 4. Cơ sở dữ liệu
+pgdata/
+*.sqlite3
+*.db
+
+# 5. Cấu hình IDE & HĐH
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
